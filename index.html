@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Calculadora de Horas</title>
+  <style>
+    :root{font-family:Inter,system-ui,Arial,sans-serif;color:#111}
+    body{display:flex;align-items:center;justify-content:center;min-height:100vh;background:#f6f7fb;margin:0}
+    .card{width:640px;max-width:95%;background:#fff;border-radius:10px;padding:20px;box-shadow:0 6px 18px rgba(15,23,42,0.08)}
+    h1{margin:0 0 10px;font-size:20px}
+    p.help{margin:6px 0 14px;color:#444;font-size:13px}
+    textarea{width:100%;height:140px;padding:10px;font-size:14px;border:1px solid #e3e7ef;border-radius:6px;resize:vertical}
+    .buttons{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    button{padding:10px 14px;border-radius:8px;border:0;font-weight:600;cursor:pointer}
+    button#organize{background:#eef2ff;color:#1e3a8a}
+    button#calculate{background:#e6ffed;color:#065f46}
+    .outputs{margin-top:14px;display:flex;gap:12px}
+    .box{flex:1;padding:12px;border-radius:8px;background:#fbfdff;border:1px solid #eef2ff;min-height:80px}
+    .list{font-size:13px;color:#0f172a}
+    .error{color:#b91c1c;font-size:13px;margin-top:8px}
+    .small{font-size:13px;color:#374151}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Calculadora de Horas</h1>
+    <p class="help">Cole valores de horas abaixo (um por linha, ou separados por vírgula/; ). Formatos aceitos: número decimal (ex: 2.5) ou HH:MM (ex: 2:30).</p>
+    <textarea id="inputHours" placeholder="Ex: 2.5\n1:30, 3\n0:45"></textarea>
+
+    <div class="buttons">
+      <button id="organize">Organizar dados</button>
+      <button id="calculate">Calcular horas</button>
+    </div>
+
+    <div class="outputs">
+      <div class="box">
+        <div class="small">Lista organizada</div>
+        <div id="organizedList" class="list">(a lista organizada aparecerá aqui)</div>
+      </div>
+      <div class="box">
+        <div class="small">Total</div>
+        <div id="result" style="font-weight:700;font-size:16px">0.00 h — 0:00</div>
+        <div id="errors" class="error" style="display:none"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function parseToken(token){
+      token = token.trim();
+      if(!token) return null;
+      // aceitar HH:MM
+      if(token.includes(':')){
+        const parts = token.split(':').map(s=>s.trim());
+        const h = parseFloat(parts[0].replace(',', '.'));
+        const m = parts[1] ? parseFloat(parts[1].replace(',', '.')) : 0;
+        if(isNaN(h) || isNaN(m)) return null;
+        return h + (m/60);
+      }
+      // decimal com vírgula ou ponto
+      const n = parseFloat(token.replace(',', '.'));
+      if(isNaN(n)) return null;
+      return n;
+    }
+
+    function parseInput(){
+      const raw = document.getElementById('inputHours').value || '';
+      if(!raw) return {values:[], errors:[]};
+      // dividir por linhas, vírgulas, ponto-e-vírgula, espaços ou tabs
+      const tokens = raw.split(/[,\s;]+/).map(t=>t.trim()).filter(Boolean);
+      const values = [];
+      const errors = [];
+      tokens.forEach((t,idx)=>{
+        const v = parseToken(t);
+        if(v === null){ errors.push({token:t,index:idx}); }
+        else values.push(Number((v).toFixed(6)));
+      });
+      return {values, errors};
+    }
+
+    function toHhMm(total){
+      const hours = Math.floor(total);
+      let minutes = Math.round((total - hours) * 60);
+      if(minutes === 60){ minutes = 0; return (hours+1) + ':00'; }
+      return hours + ':' + String(minutes).padStart(2,'0');
+    }
+
+    function formatDecimal(n){ return Number(n).toFixed(2) + ' h'; }
+
+    document.getElementById('organize').addEventListener('click', ()=>{
+      // Quebra linhas: se uma linha contém vários valores separados por ',' ou ';',
+      // transforma em linhas separadas no próprio textarea.
+      const textarea = document.getElementById('inputHours');
+      const raw = textarea.value || '';
+      const lines = raw.split(/\n/);
+      const tokens = [];
+      lines.forEach(line => {
+        line.split(/[,\s;]+/).map(s => s.trim()).forEach(t => { if(t) tokens.push(t); });
+      });
+      textarea.value = tokens.join('\n');
+
+      const el = document.getElementById('organizedList');
+      if(tokens.length === 0){ el.textContent = '(sem valores)'; }
+      else{ el.innerHTML = tokens.map(t => t).join('<br>'); }
+
+      const errEl = document.getElementById('errors');
+      errEl.style.display = 'none';
+    });
+
+    document.getElementById('calculate').addEventListener('click', ()=>{
+      const {values, errors} = parseInput();
+      const total = values.reduce((s,v)=>s+v,0);
+      document.getElementById('result').textContent = `${formatDecimal(total)} — ${toHhMm(total)}`;
+
+      const el = document.getElementById('organizedList');
+      if(values.length === 0){ el.textContent = '(sem valores válidos)'; }
+      else{ el.innerHTML = values.map(v => `${formatDecimal(v)} — ${toHhMm(v)}`).join('<br>'); }
+
+      const errEl = document.getElementById('errors');
+      if(errors.length){ errEl.style.display='block'; errEl.textContent = 'Entradas inválidas: ' + errors.map(e=>e.token).join(', '); }
+      else{ errEl.style.display='none'; errEl.textContent=''; }
+    });
+  </script>
+</body>
+</html>
